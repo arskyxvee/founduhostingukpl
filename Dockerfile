@@ -7,8 +7,14 @@ COPY vite.config.js postcss.config.js ./
 COPY resources ./resources
 RUN npm run build
 
-# Stage 2: PHP 8.4 + Apache runtime
-FROM php:8.4-apache
+# Stage 2: PHP 8.4 FPM + Nginx runtime
+FROM php:8.4-fpm
+
+# Install Nginx
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nginx \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -f /etc/nginx/sites-enabled/default
 
 # Install PHP extensions required by Laravel, MySQL/PostgreSQL, and image uploads
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
@@ -17,12 +23,9 @@ RUN install-php-extensions pdo_mysql pdo_pgsql gd zip bcmath exif pcntl opcache 
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Enable Apache mod_rewrite & headers, ensure only mpm_prefork is loaded for mod_php
-RUN a2dismod mpm_event mpm_worker || true \
-    && a2enmod mpm_prefork rewrite headers \
-    && echo "ServerName localhost" >> /etc/apache2/apache2.conf
-
-COPY docker/000-default.conf /etc/apache2/sites-available/000-default.conf
+# Apply Nginx, PHP-FPM, and PHP upload config
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-foundu.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/foundu.ini
 
 WORKDIR /var/www/html

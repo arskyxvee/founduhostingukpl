@@ -3,9 +3,8 @@ set -euo pipefail
 
 PORT="${PORT:-8080}"
 
-# Configure Apache to listen on Railway's dynamic PORT
-sed -i -E "s/^Listen [0-9]+/Listen ${PORT}/" /etc/apache2/ports.conf
-sed -i -E "s/<VirtualHost \*:[0-9]+>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
+# Configure Nginx to listen on Railway's dynamic PORT
+sed -i -E "s/listen 0\.0\.0\.0:[0-9]+/listen 0.0.0.0:${PORT}/" /etc/nginx/conf.d/default.conf
 
 # Ensure storage & cache directories exist (important when mounting a Railway Volume)
 mkdir -p \
@@ -53,9 +52,7 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-# Ensure only mpm_prefork is loaded for mod_php
-rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker.*
-a2enmod mpm_prefork >/dev/null 2>&1 || true
-
-echo "Starting Apache on port ${PORT}..."
-exec apache2-foreground
+echo "Starting PHP-FPM and Nginx on port ${PORT}..."
+php-fpm -D
+nginx -t
+exec nginx -g "daemon off;"
