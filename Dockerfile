@@ -17,8 +17,9 @@ RUN install-php-extensions pdo_mysql pdo_pgsql gd zip bcmath exif pcntl opcache 
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Enable Apache mod_rewrite & headers, and apply PHP upload/Apache config
-RUN a2enmod rewrite headers \
+# Enable Apache mod_rewrite & headers, ensure only mpm_prefork is loaded for mod_php
+RUN a2dismod mpm_event mpm_worker || true \
+    && a2enmod mpm_prefork rewrite headers \
     && echo "ServerName localhost" >> /etc/apache2/apache2.conf
 
 COPY docker/000-default.conf /etc/apache2/sites-available/000-default.conf
